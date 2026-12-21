@@ -338,10 +338,12 @@
         .bn-status-select-option[aria-selected="true"] { background: rgba(16,185,129,0.16); color: #6ee7b7; }
         .bn-order-reminder-fields { margin-top: 12px; padding: 12px; border: 1px solid var(--border-subtle); border-radius: 12px; background: rgba(255,255,255,0.03); }
         .bn-reminder-hint { margin: 8px 0 0; color: var(--text-muted); font-size: 11px; line-height: 1.5; }
-        .bn-ocr-paste-field { display: flex; flex-direction: column; gap: 6px; margin: -6px 0 8px; }
-        .bn-ocr-paste-field label { color: var(--text-muted); font-size: 11px; font-weight: 700; text-transform: uppercase; }
-        .bn-ocr-paste-field input { border-style: dashed; cursor: copy; }
-        .bn-ocr-hint { margin: 0 0 12px; color: var(--text-muted); font-size: 11px; line-height: 1.5; }
+        .bn-ocr-paste-field { display: flex; flex-direction: column; gap: 7px; margin: -6px 0 8px; padding: 12px; border: 2px dashed rgba(16,185,129,0.72); border-radius: 12px; background: linear-gradient(120deg, rgba(16,185,129,0.16), rgba(16,185,129,0.06)); box-shadow: 0 0 16px rgba(16,185,129,0.12); transition: border-color 0.18s, box-shadow 0.18s, background 0.18s; }
+        .bn-ocr-paste-field:focus-within, .bn-ocr-paste-field:hover { border-color: #34d399; background: linear-gradient(120deg, rgba(16,185,129,0.23), rgba(16,185,129,0.09)); box-shadow: 0 0 0 3px rgba(16,185,129,0.15), 0 0 20px rgba(16,185,129,0.2); }
+        .bn-ocr-paste-field label { color: #6ee7b7; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.35px; }
+        .bn-ocr-paste-field input { border: 1px dashed rgba(110,231,183,0.55); background: rgba(5,15,15,0.8); cursor: copy; }
+        .bn-ocr-paste-field input::placeholder { color: #b6f5dc; opacity: 1; }
+        .bn-ocr-hint { margin: 0 0 12px; color: var(--text-secondary); font-size: 11px; line-height: 1.55; }
         .bn-ocr-status { margin: 0 0 12px; color: var(--text-secondary); font-size: 11px; }
         .ocr-note-modal { z-index: 1100; }
         .ocr-note-preview { display: grid; gap: 8px; margin: 16px 0; }
@@ -673,6 +675,7 @@
         .auth-status { min-height: 20px; margin-top: 12px; color: var(--text-secondary); font-size: 12px; text-align: center; }
         .auth-status.error, .auth-message.error { color: #fda4af; }
         .auth-message { margin-top: 16px; padding: 10px 12px; border: 1px solid var(--amber-border); border-radius: 10px; color: #fde68a; font-size: 12px; }
+        .local-mode-banner { max-width: 1440px; margin: 0 auto 14px; padding: 10px 14px; border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 10px; background: rgba(245, 158, 11, 0.08); color: #fcd34d; font-size: 12px; }
         .account-controls { display: flex; align-items: center; gap: 10px; color: var(--text-secondary); font-size: 12px; }
         .account-controls .btn { padding: 7px 10px; font-size: 11px; }
         .sync-status { color: #fde68a; font-size: 11px; }
