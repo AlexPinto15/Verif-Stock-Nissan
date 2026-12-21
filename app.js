@@ -1506,8 +1506,74 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
 
         const modalChoixTelechargement = $id('modal-download-choice');
         const statutChoixTelechargement = $id('download-choice-status');
+        const boutonDossierMemorise = $id('btn-download-remembered-folder');
         let fichiersTelechargementEnAttente = [];
         let terminerChoixTelechargement = null;
+        let dossierTelechargementMemorise = null;
+        let erreurMemorisationDossier = '';
+
+        function ouvrirBaseDossiersTelechargement() {
+            if (!window.indexedDB) throw new Error('Le stockage local permanent n’est pas disponible dans ce navigateur.');
+            return new Promise((resolve, reject) => {
+                const request = window.indexedDB.open('sofibrie-download-preferences', 1);
+                request.onupgradeneeded = () => request.result.createObjectStore('preferences');
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error || new Error('Impossible d’ouvrir les préférences de téléchargement.'));
+            });
+        }
+
+        async function lireDossierTelechargementMemorise() {
+            const database = await ouvrirBaseDossiersTelechargement();
+            try {
+                return await new Promise((resolve, reject) => {
+                    const transaction = database.transaction('preferences', 'readonly');
+                    const request = transaction.objectStore('preferences').get('last-download-directory');
+                    let handle = null;
+                    request.onsuccess = () => { handle = request.result || null; };
+                    request.onerror = () => reject(request.error || new Error('Impossible de lire le dossier mémorisé.'));
+                    transaction.oncomplete = () => resolve(handle);
+                    transaction.onerror = () => reject(transaction.error || new Error('Impossible de lire le dossier mémorisé.'));
+                    transaction.onabort = () => reject(transaction.error || new Error('La lecture du dossier mémorisé a été annulée.'));
+                });
+            } finally {
+                database.close();
+            }
+        }
+
+        async function memoriserDossierTelechargement(handle) {
+            const database = await ouvrirBaseDossiersTelechargement();
+            try {
+                await new Promise((resolve, reject) => {
+                    const transaction = database.transaction('preferences', 'readwrite');
+                    transaction.objectStore('preferences').put(handle, 'last-download-directory');
+                    transaction.oncomplete = resolve;
+                    transaction.onerror = () => reject(transaction.error || new Error('Impossible de mémoriser le dossier.'));
+                    transaction.onabort = () => reject(transaction.error || new Error('La mémorisation du dossier a été annulée.'));
+                });
+            } finally {
+                database.close();
+            }
+        }
+
+        function actualiserBoutonDossierMemorise() {
+            boutonDossierMemorise.classList.toggle('hidden', !dossierTelechargementMemorise);
+            boutonDossierMemorise.disabled = !dossierTelechargementMemorise ||
+                typeof dossierTelechargementMemorise.requestPermission !== 'function';
+            if (dossierTelechargementMemorise) {
+                boutonDossierMemorise.textContent = `📂 Réutiliser « ${dossierTelechargementMemorise.name} »`;
+            }
+        }
+
+        async function initialiserDossierTelechargementMemorise() {
+            try {
+                dossierTelechargementMemorise = await lireDossierTelechargementMemorise();
+                actualiserBoutonDossierMemorise();
+            } catch (error) {
+                erreurMemorisationDossier = error.message || 'Impossible de charger le dossier mémorisé.';
+            }
+        }
+
+        void initialiserDossierTelechargementMemorise();
 
         function fermerChoixTelechargement(telechargementLance) {
             modalChoixTelechargement.classList.add('hidden');
@@ -1525,10 +1591,14 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
             statutChoixTelechargement.classList.add('hidden');
             const boutonChoisirDossier = $id('btn-download-choose-folder');
             boutonChoisirDossier.disabled = typeof window.showDirectoryPicker !== 'function';
-            statutChoixTelechargement.textContent = boutonChoisirDossier.disabled
-                ? 'Le choix de dossier nécessite un navigateur compatible, tel que Chrome ou Edge. Tu peux aussi activer « Demander où enregistrer chaque fichier » dans ses paramètres.'
-                : '';
-            statutChoixTelechargement.classList.toggle('hidden', !boutonChoisirDossier.disabled);
+            if (boutonChoisirDossier.disabled) {
+                statutChoixTelechargement.textContent = 'Le choix de dossier nécessite un navigateur compatible, tel que Chrome ou Edge. Tu peux aussi activer « Demander où enregistrer chaque fichier » dans ses paramètres.';
+            } else if (erreurMemorisationDossier) {
+                statutChoixTelechargement.textContent = `Le dossier ne pourra pas être mémorisé : ${erreurMemorisationDossier}`;
+            } else {
+                statutChoixTelechargement.textContent = '';
+            }
+            statutChoixTelechargement.classList.toggle('hidden', !statutChoixTelechargement.textContent);
             modalChoixTelechargement.classList.remove('hidden');
             return new Promise(resolve => {
                 terminerChoixTelechargement = resolve;
@@ -1552,6 +1622,16 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
             }
         }
 
+        async function enregistrerFichiersDansDossier(dossier, fichiers) {
+            for (const fichier of fichiers) {
+                const nom = await nomFichierDisponibleDansDossier(dossier, fichier.nom);
+                const handle = await dossier.getFileHandle(nom, { create: true });
+                const writable = await handle.createWritable();
+                await writable.write(fichier.donnees);
+                await writable.close();
+            }
+        }
+
         $id('btn-download-default').addEventListener('click', async () => {
             const fichiers = fichiersTelechargementEnAttente;
             try {
@@ -1567,14 +1647,21 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
             if (typeof window.showDirectoryPicker !== 'function') return;
             try {
                 const dossier = await window.showDirectoryPicker({ mode: 'readwrite' });
-                for (const fichier of fichiersTelechargementEnAttente) {
-                    const nom = await nomFichierDisponibleDansDossier(dossier, fichier.nom);
-                    const handle = await dossier.getFileHandle(nom, { create: true });
-                    const writable = await handle.createWritable();
-                    await writable.write(fichier.donnees);
-                    await writable.close();
+                dossierTelechargementMemorise = dossier;
+                actualiserBoutonDossierMemorise();
+                let erreurMemorisation = '';
+                try {
+                    await memoriserDossierTelechargement(dossier);
+                    erreurMemorisationDossier = '';
+                } catch (error) {
+                    erreurMemorisation = error.message || 'erreur du stockage local.';
+                    erreurMemorisationDossier = erreurMemorisation;
                 }
+                await enregistrerFichiersDansDossier(dossier, fichiersTelechargementEnAttente);
                 fermerChoixTelechargement(true);
+                if (erreurMemorisation) {
+                    alert(`Fichiers enregistrés dans « ${dossier.name} », mais le dossier n’a pas pu être mémorisé : ${erreurMemorisation}`);
+                }
             } catch (error) {
                 if (error.name === 'AbortError') {
                     fermerChoixTelechargement(false);
@@ -1582,6 +1669,25 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
                 }
                 fermerChoixTelechargement(false);
                 alert(`Impossible d’enregistrer dans ce dossier : ${error.message || 'vérifie les autorisations du navigateur.'}`);
+            }
+        });
+
+        boutonDossierMemorise.addEventListener('click', async () => {
+            const dossier = dossierTelechargementMemorise;
+            if (!dossier || typeof dossier.requestPermission !== 'function') return;
+            try {
+                const permission = await dossier.requestPermission({ mode: 'readwrite' });
+                if (permission !== 'granted') {
+                    statutChoixTelechargement.textContent = 'Accès refusé. Autorise l’accès ou choisis un autre dossier.';
+                    statutChoixTelechargement.classList.remove('hidden');
+                    return;
+                }
+                await enregistrerFichiersDansDossier(dossier, fichiersTelechargementEnAttente);
+                fermerChoixTelechargement(true);
+            } catch (error) {
+                if (error.name === 'AbortError') return;
+                fermerChoixTelechargement(false);
+                alert(`Impossible d’utiliser le dossier mémorisé : ${error.message || 'choisis de nouveau un dossier.'}`);
             }
         });
 

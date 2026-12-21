@@ -1,5 +1,9 @@
 # Verif-Stock-Nissan
 
+## Téléchargement des convertisseurs
+
+Les convertisseurs Nissan et MG permettent d’envoyer les fichiers vers l’emplacement par défaut du navigateur ou de choisir un dossier. Le dernier dossier sélectionné peut être réutilisé depuis le navigateur et le site utilisés lors de ce choix ; une autorisation d’écriture peut être redemandée par le navigateur.
+
 ## Mode local sans connexion
 
 Le portail ne demande plus de connexion. Les notes, l’annuaire client et le catalogue DCSnet sont enregistrés dans le stockage local du navigateur utilisé ; ils ne sont ni partagés avec les collègues ni synchronisés entre appareils. Les anciennes notes locales sont reprises automatiquement. Les données déjà présentes dans Supabase ne sont pas supprimées, mais elles ne sont plus affichées dans ce mode.
