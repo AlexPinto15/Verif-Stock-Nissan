@@ -855,6 +855,19 @@
         </div>
     </div>
 
+    <div id="modal-download-choice" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-download-choice-title">
+        <div class="modal-content" style="max-width: 500px; width: 92%;">
+            <div class="modal-title" id="modal-download-choice-title">Choisir l’emplacement des fichiers</div>
+            <div class="modal-desc">Télécharge directement vers l’emplacement défini dans le navigateur, ou choisis un dossier. Les fichiers CSV et WFT seront enregistrés ensemble dans le dossier choisi.</div>
+            <p id="download-choice-status" class="download-choice-status hidden" role="status"></p>
+            <div class="modal-actions download-choice-actions">
+                <button type="button" class="btn btn-glass" id="btn-cancel-download-choice">Annuler</button>
+                <button type="button" class="btn btn-glass" id="btn-download-default">📥 Emplacement par défaut</button>
+                <button type="button" class="btn btn-emerald" id="btn-download-choose-folder">📁 Choisir un dossier</button>
+            </div>
+        </div>
+    </div>
+
     <!-- MODALE FIN D'ÉTAPE -->
     <div id="modal-etape" class="modal-overlay hidden">
         <div class="modal-content" style="max-width: 460px; width: 92%; text-align: center;">

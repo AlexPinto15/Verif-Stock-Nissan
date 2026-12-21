@@ -1504,6 +1504,97 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
 
         function telecharger(nom, contenu, type) { return sauverFichier(nom, new Blob([contenu], { type: type + ';charset=utf-8' })); }
 
+        const modalChoixTelechargement = $id('modal-download-choice');
+        const statutChoixTelechargement = $id('download-choice-status');
+        let fichiersTelechargementEnAttente = [];
+        let terminerChoixTelechargement = null;
+
+        function fermerChoixTelechargement(telechargementLance) {
+            modalChoixTelechargement.classList.add('hidden');
+            fichiersTelechargementEnAttente = [];
+            if (terminerChoixTelechargement) {
+                const terminer = terminerChoixTelechargement;
+                terminerChoixTelechargement = null;
+                terminer(telechargementLance);
+            }
+        }
+
+        function demanderChoixTelechargement(fichiers) {
+            fichiersTelechargementEnAttente = fichiers;
+            statutChoixTelechargement.textContent = '';
+            statutChoixTelechargement.classList.add('hidden');
+            const boutonChoisirDossier = $id('btn-download-choose-folder');
+            boutonChoisirDossier.disabled = typeof window.showDirectoryPicker !== 'function';
+            statutChoixTelechargement.textContent = boutonChoisirDossier.disabled
+                ? 'Le choix de dossier nécessite un navigateur compatible, tel que Chrome ou Edge. Tu peux aussi activer « Demander où enregistrer chaque fichier » dans ses paramètres.'
+                : '';
+            statutChoixTelechargement.classList.toggle('hidden', !boutonChoisirDossier.disabled);
+            modalChoixTelechargement.classList.remove('hidden');
+            return new Promise(resolve => {
+                terminerChoixTelechargement = resolve;
+            });
+        }
+
+        async function nomFichierDisponibleDansDossier(dossier, nomFichier) {
+            const point = nomFichier.lastIndexOf('.');
+            const base = point > 0 ? nomFichier.slice(0, point) : nomFichier;
+            const extension = point > 0 ? nomFichier.slice(point) : '';
+            let suffixe = 0;
+            while (true) {
+                const candidat = suffixe ? `${base} (${suffixe})${extension}` : nomFichier;
+                try {
+                    await dossier.getFileHandle(candidat);
+                    suffixe++;
+                } catch (error) {
+                    if (error.name === 'NotFoundError') return candidat;
+                    throw error;
+                }
+            }
+        }
+
+        $id('btn-download-default').addEventListener('click', async () => {
+            const fichiers = fichiersTelechargementEnAttente;
+            try {
+                for (const fichier of fichiers) await sauverFichier(fichier.nom, fichier.donnees);
+                fermerChoixTelechargement(true);
+            } catch (error) {
+                fermerChoixTelechargement(false);
+                alert(`Téléchargement impossible : ${error.message || 'erreur inconnue.'}`);
+            }
+        });
+
+        $id('btn-download-choose-folder').addEventListener('click', async () => {
+            if (typeof window.showDirectoryPicker !== 'function') return;
+            try {
+                const dossier = await window.showDirectoryPicker({ mode: 'readwrite' });
+                for (const fichier of fichiersTelechargementEnAttente) {
+                    const nom = await nomFichierDisponibleDansDossier(dossier, fichier.nom);
+                    const handle = await dossier.getFileHandle(nom, { create: true });
+                    const writable = await handle.createWritable();
+                    await writable.write(fichier.donnees);
+                    await writable.close();
+                }
+                fermerChoixTelechargement(true);
+            } catch (error) {
+                if (error.name === 'AbortError') {
+                    fermerChoixTelechargement(false);
+                    return;
+                }
+                fermerChoixTelechargement(false);
+                alert(`Impossible d’enregistrer dans ce dossier : ${error.message || 'vérifie les autorisations du navigateur.'}`);
+            }
+        });
+
+        $id('btn-cancel-download-choice').addEventListener('click', () => fermerChoixTelechargement(false));
+        modalChoixTelechargement.addEventListener('click', event => {
+            if (event.target === modalChoixTelechargement) fermerChoixTelechargement(false);
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !modalChoixTelechargement.classList.contains('hidden')) {
+                fermerChoixTelechargement(false);
+            }
+        });
+
         function extraireDepuisLignes(rows) {
             const re = { ref: /part\s*(#|no|number|n°)|r[ée]f|^\s*pi[èe]ce/i, des: /part\s*name|d[ée]sign|libell|descr/i, qty: /^\s*(qty|quantity|qt[eé]|quantit)/i };
             let h = -1, col = { ref: 0, qty: 1, des: 2 };
@@ -1849,8 +1940,24 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
                 const premier = verrou === null;
                 verrou = numAffiche();
                 const neg = $('neg').checked, base = `import_dcsnet_${prefixe}_${verrou}`;
-                if (types.includes('csv')) await telecharger(base + '.csv', construireCSV(pieces, codeFourn(), verrou, neg), 'text/csv');
-                if (types.includes('wft')) await telecharger(base + '.wft', construireWFT(pieces, neg), 'text/plain');
+                const fichiers = [];
+                if (types.includes('csv')) {
+                    fichiers.push({
+                        nom: base + '.csv',
+                        donnees: new Blob([construireCSV(pieces, codeFourn(), verrou, neg)], { type: 'text/csv;charset=utf-8' })
+                    });
+                }
+                if (types.includes('wft')) {
+                    fichiers.push({
+                        nom: base + '.wft',
+                        donnees: new Blob([construireWFT(pieces, neg)], { type: 'text/plain;charset=utf-8' })
+                    });
+                }
+                if (!await demanderChoixTelechargement(fichiers)) {
+                    verrou = null;
+                    rafraichir();
+                    return;
+                }
                 if (premier && $('auto').checked) {
                     definirCmd(numCmd === 9999 ? 2000 : numCmd + 1);
                     $('toastNum').textContent = numCmd;
