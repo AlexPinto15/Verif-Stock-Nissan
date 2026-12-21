@@ -353,9 +353,11 @@
         .modal-actions { display: flex; justify-content: flex-end; gap: 12px; }
         .download-choice-status { margin: -8px 0 16px; color: #fda4af; font-size: 12px; line-height: 1.5; }
         .download-choice-actions { flex-wrap: wrap; }
+        .download-success-toast { position: fixed; right: 20px; bottom: 20px; z-index: 1200; max-width: min(520px, calc(100vw - 32px)); padding: 14px 18px; border: 1px solid rgba(16, 185, 129, 0.55); border-radius: 12px; background: #10251f; box-shadow: 0 12px 36px rgba(0,0,0,0.5); color: #a7f3d0; font-size: 13px; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
         @media (max-width: 560px) {
             .download-choice-actions { justify-content: stretch; }
             .download-choice-actions .btn { flex: 1 1 100%; justify-content: center; }
+            .download-success-toast { right: 16px; bottom: 16px; }
         }
 
         #print-container { display: none; }

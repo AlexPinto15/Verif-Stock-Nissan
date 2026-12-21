@@ -1506,11 +1506,20 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
 
         const modalChoixTelechargement = $id('modal-download-choice');
         const statutChoixTelechargement = $id('download-choice-status');
+        const toastTelechargement = $id('download-success-toast');
         const boutonDossierMemorise = $id('btn-download-remembered-folder');
         let fichiersTelechargementEnAttente = [];
         let terminerChoixTelechargement = null;
         let dossierTelechargementMemorise = null;
         let erreurMemorisationDossier = '';
+        let timerToastTelechargement = null;
+
+        function afficherConfirmationTelechargement(message) {
+            toastTelechargement.textContent = message;
+            toastTelechargement.classList.remove('hidden');
+            clearTimeout(timerToastTelechargement);
+            timerToastTelechargement = setTimeout(() => toastTelechargement.classList.add('hidden'), 7000);
+        }
 
         function ouvrirBaseDossiersTelechargement() {
             if (!window.indexedDB) throw new Error('Le stockage local permanent n’est pas disponible dans ce navigateur.');
@@ -1623,13 +1632,16 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
         }
 
         async function enregistrerFichiersDansDossier(dossier, fichiers) {
+            const nomsEnregistres = [];
             for (const fichier of fichiers) {
                 const nom = await nomFichierDisponibleDansDossier(dossier, fichier.nom);
                 const handle = await dossier.getFileHandle(nom, { create: true });
                 const writable = await handle.createWritable();
                 await writable.write(fichier.donnees);
                 await writable.close();
+                nomsEnregistres.push(nom);
             }
+            return nomsEnregistres;
         }
 
         $id('btn-download-default').addEventListener('click', async () => {
@@ -1637,6 +1649,7 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
             try {
                 for (const fichier of fichiers) await sauverFichier(fichier.nom, fichier.donnees);
                 fermerChoixTelechargement(true);
+                afficherConfirmationTelechargement(`Téléchargement lancé : ${fichiers.map(fichier => fichier.nom).join(', ')}. Vérifie la liste de téléchargements du navigateur.`);
             } catch (error) {
                 fermerChoixTelechargement(false);
                 alert(`Téléchargement impossible : ${error.message || 'erreur inconnue.'}`);
@@ -1657,8 +1670,9 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
                     erreurMemorisation = error.message || 'erreur du stockage local.';
                     erreurMemorisationDossier = erreurMemorisation;
                 }
-                await enregistrerFichiersDansDossier(dossier, fichiersTelechargementEnAttente);
+                const fichiersEnregistres = await enregistrerFichiersDansDossier(dossier, fichiersTelechargementEnAttente);
                 fermerChoixTelechargement(true);
+                afficherConfirmationTelechargement(`✓ ${fichiersEnregistres.length > 1 ? 'Fichiers enregistrés' : 'Fichier enregistré'} dans « ${dossier.name} » : ${fichiersEnregistres.join(', ')}.`);
                 if (erreurMemorisation) {
                     alert(`Fichiers enregistrés dans « ${dossier.name} », mais le dossier n’a pas pu être mémorisé : ${erreurMemorisation}`);
                 }
@@ -1674,7 +1688,7 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
 
         boutonDossierMemorise.addEventListener('click', async () => {
             const dossier = dossierTelechargementMemorise;
-            if (!dossier || typeof dossier.requestPermission !== 'function') return;
+            if (!fichiersTelechargementEnAttente.length || !dossier || typeof dossier.requestPermission !== 'function') return;
             try {
                 const permission = await dossier.requestPermission({ mode: 'readwrite' });
                 if (permission !== 'granted') {
@@ -1682,8 +1696,9 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
                     statutChoixTelechargement.classList.remove('hidden');
                     return;
                 }
-                await enregistrerFichiersDansDossier(dossier, fichiersTelechargementEnAttente);
+                const fichiersEnregistres = await enregistrerFichiersDansDossier(dossier, fichiersTelechargementEnAttente);
                 fermerChoixTelechargement(true);
+                afficherConfirmationTelechargement(`✓ ${fichiersEnregistres.length > 1 ? 'Fichiers enregistrés' : 'Fichier enregistré'} dans « ${dossier.name} » : ${fichiersEnregistres.join(', ')}.`);
             } catch (error) {
                 if (error.name === 'AbortError') return;
                 fermerChoixTelechargement(false);
