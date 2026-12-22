@@ -491,6 +491,7 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
            SECTION 2 : LOGIQUE BLOC-NOTES ATELIER & CLIENT
            ------------------------------------------------------------------------- */
         const STORAGE_KEY_NOTES = 'atelier_sofibrie_notes_db';
+        const STORAGE_KEY_MIGRATION_DEVICE = 'atelier_sofibrie_notes_device_id';
         const STORAGE_KEY_CLIENTS = 'atelier_sofibrie_clients_db';
         const STORAGE_KEY_CATALOGUE = 'atelier_sofibrie_catalogue_dcsnet';
         const STATUTS_NOTES = ['Commandé', 'Attente Mail', 'Devis', 'Attente téléphone'];
@@ -579,27 +580,21 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
             const isEditing = noteEnEditionId !== null;
             if (!isEditing) note.note_date = dateStr;
 
+            if (!supabaseClient || !currentUser) {
+                alert('Connecte-toi pour enregistrer une fiche.');
+                return;
+            }
+
             const saveButton = $id('btn-bn-sauvegarder');
             saveButton.disabled = true;
             try {
-                const notesLocales = lireNotesLocales();
-                const index = isEditing
-                    ? notesLocales.findIndex(item => String(item.id) === String(noteEnEditionId))
-                    : -1;
-                if (isEditing && index < 0) throw new Error('Cette fiche locale est introuvable. Actualise la page et réessaie.');
-                const noteLocale = noteDepuisBase({
-                    ...note,
-                    id: isEditing ? notesLocales[index].id : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-                    note_date: isEditing ? notesLocales[index].date : dateStr,
-                    created_by_name: isEditing ? notesLocales[index].createdByName : 'Cet appareil',
-                    updated_by_name: isEditing ? 'Cet appareil' : undefined
-                });
-                if (isEditing) notesLocales[index] = noteLocale;
-                else notesLocales.unshift(noteLocale);
-                sauvegarderNotesLocales(notesLocales);
-                notesPartagees = notesLocales;
+                const result = isEditing
+                    ? await supabaseClient.from('atelier_notes').update(note).eq('id', noteEnEditionId).select().single()
+                    : await supabaseClient.from('atelier_notes').insert(note).select().single();
+                if (result.error) throw result.error;
+                if (!result.data) throw new Error('La base de données n’a renvoyé aucune fiche enregistrée.');
             } catch (error) {
-                alert(`Impossible d’enregistrer la fiche sur cet appareil : ${error.message || 'vérifie l’espace de stockage disponible.'}`);
+                alert(`Impossible d’enregistrer la fiche : ${error.message || 'erreur de connexion à la base de données.'}`);
                 saveButton.disabled = false;
                 return;
             }
@@ -617,8 +612,8 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
             viderFormulaireBn();
             saveButton.disabled = false;
             alert(isEditing
-                ? '✓ Fiche mise à jour sur cet appareil.'
-                : '✓ Fiche enregistrée sur cet appareil.');
+                ? '✓ Fiche mise à jour dans l’espace partagé.'
+                : '✓ Fiche enregistrée dans l’espace partagé de l’équipe.');
         }
 
         const modalStatutNote = $id('modal-note-status');
@@ -938,14 +933,51 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
 
         async function chercherDesignationCatalogue(r) {
             if (r.desig || bnCatalogLoading.has(r.id)) return;
-            const designation = catalogueLocal.get(normaliserReferenceCatalogue(r.ref));
-            if (designation) {
-                r.desig = designation;
-                bnCatalogStatus.delete(r.id);
-            } else {
-                bnCatalogStatus.set(r.id, 'Référence absente du catalogue importé sur cet appareil. Essaie la recherche manuelle.');
+            if (!supabaseClient || !currentUser) {
+                bnCatalogStatus.set(r.id, 'Connecte-toi pour rechercher dans le catalogue partagé.');
+                renderBnRefs();
+                return;
             }
+
+            const designationLocale = catalogueLocal.get(normaliserReferenceCatalogue(r.ref));
+            const userId = currentUser.id;
+            bnCatalogLoading.add(r.id);
+            bnCatalogStatus.set(r.id, 'Recherche dans le catalogue DCSnet partagé…');
             renderBnRefs();
+            try {
+                const { data, error } = await supabaseClient
+                    .from('atelier_part_catalog')
+                    .select('designation')
+                    .eq('reference', normaliserReferenceCatalogue(r.ref))
+                    .limit(1);
+                if (error) throw error;
+                if (!currentUser || currentUser.id !== userId || !bnRefs.includes(r)) return;
+
+                const designationPartagee = Array.isArray(data) && data.length
+                    ? String(data[0].designation || '').trim()
+                    : '';
+                if (designationPartagee) {
+                    r.desig = designationPartagee;
+                    bnCatalogStatus.delete(r.id);
+                } else if (designationLocale) {
+                    r.desig = designationLocale;
+                    bnCatalogStatus.set(r.id, 'Référence absente du catalogue partagé ; désignation locale utilisée.');
+                } else {
+                    bnCatalogStatus.set(r.id, 'Référence absente du catalogue partagé. Essaie la recherche manuelle.');
+                }
+            } catch (error) {
+                if (bnRefs.includes(r) && !r.desig) {
+                    if (designationLocale) {
+                        r.desig = designationLocale;
+                        bnCatalogStatus.set(r.id, 'Catalogue partagé indisponible ; désignation locale utilisée.');
+                    } else {
+                        bnCatalogStatus.set(r.id, error.message || 'Recherche impossible dans le catalogue partagé.');
+                    }
+                }
+            } finally {
+                bnCatalogLoading.delete(r.id);
+                if (bnRefs.includes(r)) renderBnRefs();
+            }
         }
 
         function renderBnRefs() {
@@ -964,13 +996,13 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
                     </div>
                     ${translationStatus ? `<p class="bn-translate-status" role="status">${esc(translationStatus)}</p>` : ''}
                     ${translation ? `<div class="bn-translation-proposal"><div><strong>Proposition en français — à vérifier</strong><p>${esc(translation.designation)}</p></div><div class="bn-manual-search"><button type="button" class="bn-st-btn bn-save-designation" data-act="apply-translation">Utiliser cette traduction</button><button type="button" class="bn-st-btn" data-act="dismiss-translation">Garder l’original</button></div></div>` : ''}
+                    ${catalogStatus ? `<p class="bn-catalog-ref-status" role="status">${esc(catalogStatus)}</p>` : ''}
                     ${r.desig ? '' : `<div class="bn-manual-designation">
                         <div class="bn-manual-search">
                             <button type="button" class="bn-st-btn" data-act="search-catalog"${bnCatalogLoading.has(r.id) ? ' disabled' : ''}>${bnCatalogLoading.has(r.id) ? 'Recherche…' : '📚 Chercher dans DCSnet'}</button>
                             <button type="button" class="bn-st-btn" data-act="search-google">🔎 Rechercher sur Google</button>
                             <button type="button" class="bn-st-btn" data-act="search-bing">Rechercher sur Bing</button>
                         </div>
-                        ${catalogStatus ? `<p class="bn-catalog-ref-status" role="status">${esc(catalogStatus)}</p>` : ''}
                         <div class="bn-manual-entry">
                             <input type="text" class="modal-input bn-manual-desig" placeholder="Colle ici la désignation choisie">
                             <button type="button" class="bn-st-btn bn-save-designation" data-act="save-manual-designation">Enregistrer</button>
@@ -1000,6 +1032,13 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
             if (!importerRefsDuTexte(bnTexte.value)) alert("Aucune nouvelle référence détectée dans la zone de texte.\nFormat attendu : 260424CA0A x2 - Désignation");
         });
         const bnCatalogFileInput = $id('bn-catalog-file-input');
+        const boutonPartagerCatalogueLocal = $id('btn-bn-share-local-catalog');
+        let catalogueLocalAPartager = catalogueLocal.size > 0;
+        function actualiserBoutonPartageCatalogueLocal() {
+            boutonPartagerCatalogueLocal.classList.toggle('hidden', !currentUser || !catalogueLocalAPartager);
+            boutonPartagerCatalogueLocal.textContent = `⬆ Partager ${catalogueLocal.size.toLocaleString('fr-FR')} références locales`;
+        }
+
         $id('btn-bn-import-catalog').addEventListener('click', () => bnCatalogFileInput.click());
         bnCatalogFileInput.addEventListener('change', async event => {
             const file = event.target.files[0];
@@ -1007,8 +1046,62 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
             if (file) await importerCatalogueDcsnet(file);
         });
 
+        async function partagerCatalogueDcsnet(catalogue) {
+            if (!supabaseClient || !currentUser) throw new Error('Connecte-toi avant de partager le catalogue.');
+            const userId = currentUser.id;
+            let importees = 0;
+            try {
+                for (let start = 0; start < catalogue.length; start += 200) {
+                    if (!currentUser || currentUser.id !== userId) throw new Error('La session a changé pendant l’import.');
+                    const batch = catalogue.slice(start, start + 200).map(item => ({
+                        reference: item.reference,
+                        designation: item.designation,
+                        updated_at: new Date().toISOString(),
+                        updated_by: userId
+                    }));
+                    const { error } = await supabaseClient
+                        .from('atelier_part_catalog')
+                        .upsert(batch, { onConflict: 'reference' });
+                    if (error) throw error;
+                    importees += batch.length;
+                    $id('bn-catalog-status').textContent = `${importees.toLocaleString('fr-FR')} / ${catalogue.length.toLocaleString('fr-FR')} références importées…`;
+                }
+                return importees;
+            } catch (error) {
+                const erreur = new Error(error.message || 'Erreur pendant le partage du catalogue.');
+                erreur.importees = importees;
+                throw erreur;
+            }
+        }
+
+        boutonPartagerCatalogueLocal.addEventListener('click', async () => {
+            if (!currentUser || !catalogueLocalAPartager) return;
+            const catalogue = Array.from(catalogueLocal, ([reference, designation]) => ({ reference, designation }));
+            if (!confirm(`${catalogue.length.toLocaleString('fr-FR')} références et désignations enregistrées sur cet appareil seront ajoutées au catalogue partagé de l’équipe. Continuer ?`)) return;
+            boutonPartagerCatalogueLocal.disabled = true;
+            try {
+                const importees = await partagerCatalogueDcsnet(catalogue);
+                catalogueLocalAPartager = false;
+                actualiserBoutonPartageCatalogueLocal();
+                $id('bn-catalog-status').textContent = `Catalogue partagé : ${importees.toLocaleString('fr-FR')} références/désignations.`;
+                alert($id('bn-catalog-status').textContent);
+            } catch (error) {
+                const details = error.importees
+                    ? `${error.importees.toLocaleString('fr-FR')} références avaient déjà été partagées avant l’erreur. `
+                    : '';
+                $id('bn-catalog-status').textContent = 'Échec du partage du catalogue local.';
+                alert(`${details}${error.message || 'Erreur de connexion à la base de données.'}`);
+            } finally {
+                boutonPartagerCatalogueLocal.disabled = false;
+            }
+        });
+
         async function importerCatalogueDcsnet(file) {
             const status = $id('bn-catalog-status');
+            if (!supabaseClient || !currentUser) {
+                alert('Connecte-toi avant d’importer le catalogue partagé.');
+                return;
+            }
             if (typeof XLSX === 'undefined') {
                 alert('La bibliothèque Excel n’est pas chargée. Vérifie la connexion Internet puis réessaie.');
                 return;
@@ -1035,21 +1128,22 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
                 if (!catalogue.length) {
                     throw new Error('Aucune paire référence/désignation reconnue dans le fichier.');
                 }
-                if (!confirm(`${catalogue.length.toLocaleString('fr-FR')} références et désignations seront enregistrées dans ce navigateur uniquement. Les prix et casiers du fichier seront ignorés. Continuer ?`)) {
+                if (!confirm(`${catalogue.length.toLocaleString('fr-FR')} références et désignations seront partagées avec les utilisateurs connectés. Les prix et casiers du fichier seront ignorés. Continuer ?`)) {
                     status.textContent = 'Import annulé.';
                     return;
                 }
-                catalogue.forEach(item => catalogueLocal.set(item.reference, item.designation));
-                localStorage.setItem(STORAGE_KEY_CATALOGUE, JSON.stringify(Array.from(catalogueLocal, ([reference, designation]) => ({ reference, designation }))));
-                importees = catalogue.length;
-                status.textContent = `Catalogue DCSnet enregistré sur cet appareil : ${importees.toLocaleString('fr-FR')} références/désignations.`;
+                importees = await partagerCatalogueDcsnet(catalogue);
+                catalogueLocaleAPartager = false;
+                actualiserBoutonPartageCatalogueLocal();
+                status.textContent = `Catalogue DCSnet partagé : ${importees.toLocaleString('fr-FR')} références/désignations.`;
                 alert(status.textContent);
             } catch (error) {
-                const details = importees
-                    ? `${importees.toLocaleString('fr-FR')} références avaient déjà été importées avant l’erreur. `
+                const dejaImportees = error.importees || importees;
+                const details = dejaImportees
+                    ? `${dejaImportees.toLocaleString('fr-FR')} références avaient déjà été importées avant l’erreur. `
                     : '';
                 status.textContent = 'Échec de l’import du catalogue.';
-                alert(`${details}Import impossible : ${error.message || 'erreur de connexion à Supabase.'}`);
+                alert(`${details}Import impossible : ${error.message || 'erreur de connexion à la base de données.'}`);
             }
         }
 
@@ -1206,10 +1300,6 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
             });
         }
 
-        function sauvegarderNotesLocales(notes) {
-            localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(notes));
-        }
-
         function afficherRappelsCommandes() {
             const conteneur = $id('order-reminders');
             const maintenant = Date.now();
@@ -1248,23 +1338,42 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
             if (!note || note.reminderAcknowledged) return;
             button.disabled = true;
             try {
+                if (!supabaseClient || !currentUser) throw new Error('Connecte-toi pour fermer ce rappel.');
+                const { data, error } = await supabaseClient
+                    .from('atelier_notes')
+                    .update({ reminder_acknowledged: true })
+                    .eq('id', note.id)
+                    .eq('reminder_at', note.reminderAt)
+                    .eq('reminder_acknowledged', false)
+                    .select('id')
+                    .maybeSingle();
+                if (error) throw error;
+                if (!data) throw new Error('Cette fiche a été modifiée. Actualise les données et réessaie.');
                 note.reminderAcknowledged = true;
-                sauvegarderNotesLocales(notesPartagees);
                 afficherRappelsCommandes();
             } catch (error) {
-                note.reminderAcknowledged = false;
-                alert(`Impossible de fermer le rappel : ${error.message || 'vérifie l’espace de stockage disponible.'}`);
+                alert(`Impossible de fermer le rappel : ${error.message || 'erreur de connexion à la base de données.'}`);
                 button.disabled = false;
             }
         });
 
         async function chargerHistoriqueNotes(afficherErreur = true) {
+            if (!supabaseClient || !currentUser) return false;
+            const userId = currentUser.id;
             try {
-                notesPartagees = lireNotesLocales();
+                const { data, error } = await supabaseClient
+                    .from('atelier_notes')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+                if (error) throw error;
+                if (!currentUser || currentUser.id !== userId) return false;
+                notesPartagees = data.map(noteDepuisBase);
                 afficherHistoriqueNotes();
                 return true;
             } catch (error) {
-                if (afficherErreur) alert(`Impossible de charger les fiches locales : ${error.message || 'erreur de lecture.'}`);
+                if (afficherErreur) {
+                    alert(`Impossible de charger les fiches partagées : ${error.message || 'erreur de connexion à la base de données.'}`);
+                }
                 return false;
             }
         }
@@ -1350,15 +1459,16 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
 
                 card.querySelector('.btn-suppr-cette-note').addEventListener('click', async (e) => {
                     e.stopPropagation();
-                    if (!confirm("Supprimer définitivement cette fiche de cet appareil ?")) return;
+                    if (!confirm("Supprimer définitivement cette fiche de l’espace partagé ?")) return;
                     try {
-                        const notesLocales = notesPartagees.filter(item => String(item.id) !== String(note.id));
-                        sauvegarderNotesLocales(notesLocales);
-                        notesPartagees = notesLocales;
+                        if (!supabaseClient || !currentUser) throw new Error('Connecte-toi pour supprimer cette fiche.');
+                        const { error } = await supabaseClient.from('atelier_notes').delete().eq('id', note.id);
+                        if (error) throw error;
                     } catch (error) {
-                        alert(`Impossible de supprimer la fiche : ${error.message || 'vérifie l’espace de stockage disponible.'}`);
+                        alert(`Impossible de supprimer la fiche : ${error.message || 'erreur de connexion à la base de données.'}`);
                         return;
                     }
+                    notesPartagees = notesPartagees.filter(item => String(item.id) !== String(note.id));
                     if (noteEnEditionId === note.id) viderFormulaireBn();
                     afficherHistoriqueNotes();
                 });
@@ -2240,39 +2350,111 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
             const g = (r, k) => (I[k] >= 0 ? (r[I[k]] || '').trim() : '');
             return rows.slice(1).filter(r => g(r, 'cpt')).map(r => [g(r, 'cpt'), g(r, 'nom'), g(r, 'pre'), g(r, 'ty'), g(r, 'tel') || g(r, 'con'), g(r, 'mail').replace(/\s+/g, ''), g(r, 'adr'), g(r, 'cp'), g(r, 'vil'), parseInt(g(r, 'col'), 10) || 0]);
         }
+        const boutonPartagerAnnuaireLocal = $id('btn-share-local-clients');
+
+        function actualiserBoutonPartageAnnuaireLocal() {
+            try {
+                const brut = localStorage.getItem(STORAGE_KEY_CLIENTS);
+                const clients = brut ? JSON.parse(brut) : [];
+                if (!Array.isArray(clients)) throw new Error('La base locale n’est pas dans un format reconnu.');
+                boutonPartagerAnnuaireLocal.textContent = `⬆ Partager ${clients.length.toLocaleString('fr-FR')} clients locaux`;
+                boutonPartagerAnnuaireLocal.classList.toggle('hidden', !currentUser || !clients.length);
+            } catch (error) {
+                console.error('Impossible de lire l’annuaire local à partager.', error);
+                $id('clients-status').textContent = 'annuaire local illisible ; réimporte le fichier CSV';
+                boutonPartagerAnnuaireLocal.classList.add('hidden');
+            }
+        }
+
+        boutonPartagerAnnuaireLocal.addEventListener('click', async () => {
+            if (!supabaseClient || !currentUser) {
+                alert('Connecte-toi avant de partager l’annuaire local.');
+                return;
+            }
+            let clients;
+            try {
+                const brut = localStorage.getItem(STORAGE_KEY_CLIENTS);
+                clients = brut ? JSON.parse(brut) : [];
+                if (!Array.isArray(clients) || !clients.length) throw new Error('Aucun client local à partager.');
+            } catch (error) {
+                alert(`Impossible de lire l’annuaire local : ${error.message}`);
+                return;
+            }
+            if (!confirm(`${clients.length.toLocaleString('fr-FR')} comptes clients enregistrés sur cet appareil vont remplacer l’annuaire partagé de l’équipe. Continuer ?`)) return;
+
+            const userId = currentUser.id;
+            boutonPartagerAnnuaireLocal.disabled = true;
+            try {
+                if (!currentUser || currentUser.id !== userId) throw new Error('La session a changé avant le partage.');
+                const { error } = await supabaseClient
+                    .from('atelier_client_directory')
+                    .upsert({ id: 'shared', clients });
+                if (error) throw error;
+                indexerClients(clients, 'partagée · mise à jour le ' + new Date().toLocaleDateString('fr-FR'));
+                boutonPartagerAnnuaireLocal.classList.add('hidden');
+                alert(`✅ ${clients.length.toLocaleString('fr-FR')} comptes clients partagés avec l’équipe.`);
+            } catch (error) {
+                alert(`Impossible de partager l’annuaire : ${error.message || 'erreur de connexion à la base de données.'}`);
+            } finally {
+                boutonPartagerAnnuaireLocal.disabled = false;
+            }
+        });
+
         $id('btn-import-clients').addEventListener('click', () => $id('file-import-clients').click());
         $id('file-import-clients').addEventListener('change', async (e) => {
             const f = e.target.files[0]; if (!f) return;
             try {
                 const liste = clientsDepuisCSV(await f.arrayBuffer());
                 if (!liste.length) throw new Error('Aucun client trouvé dans ce fichier');
+                if (!supabaseClient || !currentUser) throw new Error('Connecte-toi avant de mettre à jour l’annuaire partagé.');
                 const date = new Date().toLocaleDateString('fr-FR');
-                localStorage.setItem(STORAGE_KEY_CLIENTS, JSON.stringify(liste));
-                indexerClients(liste, 'locale · mise à jour le ' + date);
+                const { error } = await supabaseClient
+                    .from('atelier_client_directory')
+                    .upsert({ id: 'shared', clients: liste });
+                if (error) throw error;
+                indexerClients(liste, 'partagée · mise à jour le ' + date);
                 alert('✅ ' + liste.length.toLocaleString('fr-FR') + ' comptes clients importés.');
             } catch (err) { alert('Import impossible : ' + err.message); }
             e.target.value = '';
         });
 
-        async function chargerClientsLocaux(afficherErreur = true) {
+        async function chargerClientsPartages(afficherErreur = true) {
+            if (!supabaseClient || !currentUser) return false;
+            const userId = currentUser.id;
+            if (afficherErreur) $id('clients-status').textContent = 'chargement de la base partagée…';
             try {
-                const brut = localStorage.getItem(STORAGE_KEY_CLIENTS);
-                const clients = brut ? JSON.parse(brut) : [];
-                if (!Array.isArray(clients)) throw new Error('La base clients locale n’est pas dans un format reconnu.');
-                indexerClients(clients, clients.length ? 'locale' : 'aucune base locale · importez le CSV DCSnet');
+                const { data, error } = await supabaseClient
+                    .from('atelier_client_directory')
+                    .select('clients, updated_at')
+                    .eq('id', 'shared')
+                    .maybeSingle();
+                if (error) throw error;
+                if (!currentUser || currentUser.id !== userId) return false;
+                if (!data) {
+                    indexerClients([], 'base partagée vide · importez le CSV DCSnet');
+                    actualiserBoutonPartageAnnuaireLocal();
+                    return true;
+                }
+                if (!Array.isArray(data.clients)) throw new Error('Le contenu de la base clients est invalide.');
+                const date = new Date(data.updated_at).toLocaleDateString('fr-FR');
+                indexerClients(data.clients, 'base partagée · mise à jour le ' + date);
+                actualiserBoutonPartageAnnuaireLocal();
                 return true;
             } catch (error) {
+                actualiserBoutonPartageAnnuaireLocal();
                 if (afficherErreur) {
                     CLIENTS = [];
                     CLIENTS_IDX = [];
-                    $id('clients-status').textContent = 'erreur de lecture locale';
-                    alert(`Impossible de charger l’annuaire client local : ${error.message || 'erreur de lecture.'}`);
+                    $id('clients-status').textContent = 'erreur de chargement';
+                    alert(`Impossible de charger l’annuaire client partagé : ${error.message || 'erreur de connexion à la base de données.'}`);
+                } else {
+                    $id('clients-status').textContent = 'connexion interrompue · données précédentes conservées';
                 }
                 return false;
             }
         }
 
-        chargerClientsLocaux();
+        chargerClientsPartages();
 
         /* ---- Onglets Bloc-Notes / Notes enregistrées ---- */
         function afficherOngletBlocNote(onglet) {
@@ -2432,10 +2614,19 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
                 lien.target = '_blank';
                 lien.rel = 'noopener noreferrer';
                 lien.title = favori.url;
-                const icone = document.createElement('span');
+                const icone = document.createElement('img');
                 icone.className = 'favorite-link-icon';
-                icone.setAttribute('aria-hidden', 'true');
-                icone.textContent = '↗';
+                icone.alt = '';
+                icone.loading = 'lazy';
+                icone.referrerPolicy = 'no-referrer';
+                icone.src = new URL('/favicon.ico', favori.url).href;
+                icone.addEventListener('error', () => {
+                    const remplacement = document.createElement('span');
+                    remplacement.className = 'favorite-fallback-icon';
+                    remplacement.setAttribute('aria-hidden', 'true');
+                    remplacement.textContent = '✦';
+                    icone.replaceWith(remplacement);
+                }, { once: true });
                 const titre = document.createElement('span');
                 titre.className = 'favorite-link-title';
                 titre.textContent = favori.title;
@@ -2626,7 +2817,7 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
             try {
                 const results = await Promise.all([
                     chargerHistoriqueNotes(afficherErreur),
-                    chargerClientsLocaux(afficherErreur)
+                    chargerClientsPartages(afficherErreur)
                 ]);
                 const hasError = results.some(result => !result);
                 synchronizationStatus.textContent = hasError
@@ -2647,6 +2838,8 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
                 CLIENTS_IDX = [];
             }
             currentUser = nextUser;
+            actualiserBoutonPartageAnnuaireLocal();
+            actualiserBoutonPartageCatalogueLocal();
             const connecte = Boolean(currentUser);
             authGate.classList.toggle('hidden', connecte);
             accountControls.classList.toggle('hidden', !connecte);
@@ -2677,7 +2870,7 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
             notesPartagees = [];
             CLIENTS = [];
             CLIENTS_IDX = [];
-            $id('clients-status').textContent = 'aucune base locale · importez le CSV DCSnet';
+            $id('clients-status').textContent = 'connecte-toi pour charger l’annuaire partagé';
             afficherHistoriqueNotes();
         }
 
@@ -2743,7 +2936,7 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
 
         async function initialiserAuthentification() {
             if (!window.supabase || !window.supabase.createClient || !SUPABASE_CONFIG.url || !SUPABASE_CONFIG.anonKey) {
-                authSetupMessage.textContent = 'Configuration Supabase manquante. Renseigne l’URL du projet et la clé anon/public dans supabase-config.js, puis exécute supabase-schema.sql dans Supabase.';
+                authSetupMessage.textContent = 'Configuration Supabase manquante. Vérifie l’URL du projet et la clé anon/public dans supabase-config.js.';
                 authSetupMessage.classList.remove('hidden');
                 authSubmit.disabled = true;
                 authToggleMode.disabled = true;
@@ -2771,4 +2964,10 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
             mettreAJourSession(data.session);
         }
 
-        $id('auth-gate').classList.add('hidden');
+        initialiserAuthentification().catch(error => {
+            console.error('Impossible d’initialiser la connexion Supabase.', error);
+            authSetupMessage.textContent = `Impossible d’initialiser la connexion : ${error.message || 'vérifie la configuration Supabase.'}`;
+            authSetupMessage.classList.remove('hidden');
+            authSubmit.disabled = true;
+            authToggleMode.disabled = true;
+        });

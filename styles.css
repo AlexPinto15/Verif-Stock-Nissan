@@ -129,17 +129,18 @@
         .tile-footer { display: flex; align-items: center; justify-content: space-between; padding-top: 16px; border-top: 1px solid var(--border-subtle); font-size: 13px; font-weight: 700; color: #ffffff; }
 
         .favorites-area { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-        .favorites-toolbar { display: flex; align-items: center; gap: 12px; min-height: 38px; min-width: 0; }
+        .favorites-toolbar { display: flex; align-items: center; gap: 12px; min-height: 82px; min-width: 0; }
         .favorites-title { flex: none; color: #fff; font-size: 13px; font-weight: 800; }
-        .favorites-list { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; overflow-x: auto; padding: 3px 1px; }
+        .favorites-list { display: flex; align-items: stretch; gap: 10px; flex: 1; min-width: 0; overflow-x: auto; padding: 3px 1px; }
         .favorite-empty { color: var(--text-muted); font-size: 11px; white-space: nowrap; }
-        .favorite-item { display: flex; align-items: center; flex: none; max-width: 260px; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: 10px; background: rgba(255,255,255,0.04); }
-        .favorite-link { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 8px 10px; color: var(--text-main); font-size: 12px; font-weight: 700; text-decoration: none; }
+        .favorite-item { position: relative; display: flex; align-items: stretch; flex: none; width: 90px; min-height: 76px; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: 12px; background: rgba(255,255,255,0.04); }
+        .favorite-link { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding: 7px 8px; color: var(--text-main); font-size: 11px; font-weight: 700; text-align: center; text-decoration: none; }
         .favorite-link:hover { color: #fff; background: rgba(255,255,255,0.06); }
-        .favorite-link-icon { color: #60a5fa; font-size: 14px; }
-        .favorite-link-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .favorite-delete { align-self: stretch; padding: 0 8px; border: 0; border-left: 1px solid var(--border-subtle); background: transparent; color: var(--text-muted); font: inherit; cursor: pointer; }
-        .favorite-delete:hover { color: #fb7185; background: rgba(251,113,133,0.1); }
+        .favorite-link-icon { width: 30px; height: 30px; object-fit: contain; border-radius: 6px; }
+        .favorite-fallback-icon { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; background: rgba(59,130,246,0.15); color: #93c5fd; font-size: 18px; }
+        .favorite-link-title { display: -webkit-box; max-width: 100%; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.15; overflow-wrap: anywhere; }
+        .favorite-delete { position: absolute; top: 3px; right: 3px; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 1px solid rgba(255,255,255,0.16); border-radius: 50%; background: rgba(8,10,16,0.84); color: var(--text-muted); font: 14px/1 'Inter', sans-serif; cursor: pointer; }
+        .favorite-delete:hover { color: #fb7185; border-color: rgba(251,113,133,0.5); }
         .favorites-add-button { flex: none; padding: 8px 12px; border: 1px solid rgba(59,130,246,0.38); border-radius: 10px; background: rgba(59,130,246,0.12); color: #bfdbfe; font: 700 12px 'Inter', sans-serif; cursor: pointer; }
         .favorites-add-button:hover { border-color: rgba(59,130,246,0.7); background: rgba(59,130,246,0.2); }
         .favorites-form { display: grid; grid-template-columns: minmax(0,0.8fr) minmax(0,1.2fr) auto; align-items: end; gap: 10px; padding: 12px; border: 1px solid var(--border-subtle); border-radius: 14px; background: rgba(12,16,26,0.92); }
@@ -632,7 +633,6 @@
                 .title-container h1 { font-size: 15px; }
                 .title-container p { font-size: 10px; }
                 main { margin: 4px auto; }
-                .local-mode-banner { margin-bottom: 6px; padding: 4px 10px; font-size: 10px; line-height: 1.2; }
                 .app-screen { gap: 10px; }
                 #screen-hub { flex: 1; min-height: 0; }
                 .hub-hero { margin: 4px 0 6px; }
@@ -651,9 +651,8 @@
                 .tile-feature-tag { padding: 4px 10px; font-size: 11px; }
                 .tile-footer { padding-top: 10px; font-size: 13px; }
                 .tile-arrow { width: 30px; height: 30px; }
-                .favorites-toolbar { min-height: 34px; gap: 10px; }
+                .favorites-toolbar { min-height: 78px; gap: 10px; }
                 .favorites-title { font-size: 12px; }
-                .favorite-link { padding: 6px 9px; font-size: 11px; }
                 .favorites-add-button { padding: 6px 10px; font-size: 11px; }
                 .favorites-area { gap: 5px; }
             }
@@ -674,8 +673,10 @@
                 .tile-feature-tag { padding: 2px 7px; font-size: 9px; }
                 .tile-footer { padding-top: 6px; font-size: 11px; }
                 .tile-arrow { width: 22px; height: 22px; }
-                .favorites-toolbar { min-height: 30px; gap: 8px; }
-                .favorite-link { padding: 5px 8px; font-size: 10px; }
+                .favorites-toolbar { min-height: 72px; gap: 8px; }
+                .favorite-item { width: 82px; min-height: 68px; }
+                .favorite-link { gap: 3px; padding: 5px 6px; font-size: 10px; }
+                .favorite-link-icon, .favorite-fallback-icon { width: 26px; height: 26px; }
                 .favorites-add-button { padding: 5px 8px; font-size: 10px; }
             }
 
@@ -762,7 +763,6 @@
         .auth-status { min-height: 20px; margin-top: 12px; color: var(--text-secondary); font-size: 12px; text-align: center; }
         .auth-status.error, .auth-message.error { color: #fda4af; }
         .auth-message { margin-top: 16px; padding: 10px 12px; border: 1px solid var(--amber-border); border-radius: 10px; color: #fde68a; font-size: 12px; }
-        .local-mode-banner { max-width: 1440px; margin: 0 auto 14px; padding: 10px 14px; border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 10px; background: rgba(245, 158, 11, 0.08); color: #fcd34d; font-size: 12px; }
         .account-controls { display: flex; align-items: center; gap: 10px; color: var(--text-secondary); font-size: 12px; }
         .account-controls .btn { padding: 7px 10px; font-size: 11px; }
         .sync-status { color: #fde68a; font-size: 11px; }

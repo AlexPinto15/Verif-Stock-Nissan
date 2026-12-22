@@ -13,11 +13,13 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <!-- Tesseract.js pour l'OCR (lecture d'images) -->
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-    <div id="auth-gate" class="auth-gate hidden">
+    <div id="auth-gate" class="auth-gate">
         <section class="auth-card" aria-labelledby="auth-title">
             <h1 id="auth-title">Portail Outils Atelier</h1>
             <p class="auth-intro">Connecte-toi pour accéder aux fiches partagées de l’équipe.</p>
@@ -75,9 +77,9 @@
                         <div class="qs-menu" id="qs-menu" role="listbox"></div>
                     </div>
                 </div>
-                <div class="badge-gass" title="Version de l’application" aria-label="Version de l’application V24">
+                <div class="badge-gass" title="Version de l’application" aria-label="Version de l’application V25">
                     <div class="badge-dot"></div>
-                    <span id="gass-status-text">V24</span>
+                    <span id="gass-status-text">V25</span>
                 </div>
                 <div id="account-controls" class="account-controls hidden">
                     <span id="account-user-name"></span>
@@ -89,11 +91,33 @@
     </header>
 
     <main>
-        <div class="local-mode-banner" role="status">Mode local : notes, catalogue et annuaire sont conservés dans ce navigateur uniquement, sans partage entre collègues.</div>
         <div id="order-reminders" class="order-reminders hidden" role="region" aria-label="Rappels de commandes" aria-live="assertive"></div>
 
         <!-- SECTION HUB -->
         <section id="screen-hub" class="app-screen active-screen">
+            <section class="favorites-area" aria-labelledby="favorites-title">
+                <div class="favorites-toolbar">
+                    <h3 class="favorites-title" id="favorites-title">Mes favoris</h3>
+                    <div class="favorites-list" id="favorites-list" aria-live="polite"></div>
+                    <button class="favorites-add-button" id="favorites-add-button" type="button" aria-expanded="false" aria-controls="favorites-form">＋ Ajouter</button>
+                </div>
+                <form class="favorites-form hidden" id="favorites-form">
+                    <label class="favorites-field">
+                        <span>Nom du favori</span>
+                        <input class="modal-input" id="favorite-title" type="text" maxlength="60" placeholder="Ex. Catalogue pièces" required>
+                    </label>
+                    <label class="favorites-field">
+                        <span>Adresse du site</span>
+                        <input class="modal-input" id="favorite-url" type="text" inputmode="url" maxlength="2048" placeholder="https://exemple.fr" required>
+                    </label>
+                    <div class="favorites-form-actions">
+                        <button class="btn btn-glass" id="favorites-cancel-button" type="button">Annuler</button>
+                        <button class="btn btn-emerald" type="submit">Enregistrer</button>
+                    </div>
+                    <p class="favorites-status" id="favorites-status" role="status" aria-live="polite"></p>
+                </form>
+            </section>
+
             <div class="hub-hero">
                 <h2>Choisissez votre outil de travail</h2>
                 <p>Chaque application fonctionne dans son propre espace indépendant. Basculez de l'une à l'autre à tout moment.</p>
@@ -201,28 +225,6 @@
                 </div>
             </div>
 
-            <section class="favorites-area" aria-labelledby="favorites-title">
-                <div class="favorites-toolbar">
-                    <h3 class="favorites-title" id="favorites-title">Mes favoris</h3>
-                    <div class="favorites-list" id="favorites-list" aria-live="polite"></div>
-                    <button class="favorites-add-button" id="favorites-add-button" type="button" aria-expanded="false" aria-controls="favorites-form">＋ Ajouter</button>
-                </div>
-                <form class="favorites-form hidden" id="favorites-form">
-                    <label class="favorites-field">
-                        <span>Nom du favori</span>
-                        <input class="modal-input" id="favorite-title" type="text" maxlength="60" placeholder="Ex. Catalogue pièces" required>
-                    </label>
-                    <label class="favorites-field">
-                        <span>Adresse du site</span>
-                        <input class="modal-input" id="favorite-url" type="text" inputmode="url" maxlength="2048" placeholder="https://exemple.fr" required>
-                    </label>
-                    <div class="favorites-form-actions">
-                        <button class="btn btn-glass" id="favorites-cancel-button" type="button">Annuler</button>
-                        <button class="btn btn-emerald" type="submit">Enregistrer</button>
-                    </div>
-                    <p class="favorites-status" id="favorites-status" role="status" aria-live="polite"></p>
-                </form>
-            </section>
         </section>
 
         <!-- SECTION 1 : STOCK -->
@@ -425,7 +427,8 @@
                             <p>Prise de note rapide pour devis, demande comptoir ou commande téléphonique</p>
                         </div>
                         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                            <button class="btn btn-glass" id="btn-bn-import-catalog" type="button" title="Importe le catalogue dans ce navigateur uniquement ; prix et casiers sont ignorés." style="font-size: 12px;">📥 Importer catalogue DCSnet</button>
+                            <button class="btn btn-glass" id="btn-bn-import-catalog" type="button" title="Importe le catalogue DCSnet dans l’espace partagé ; prix et casiers sont ignorés." style="font-size: 12px;">📥 Importer catalogue DCSnet</button>
+                            <button class="btn btn-glass hidden" id="btn-bn-share-local-catalog" type="button" style="font-size: 12px;">⬆ Partager catalogue local</button>
                             <input type="file" id="bn-catalog-file-input" accept=".xlsx,.xls,.csv" class="hidden">
                             <button class="btn btn-glass hidden" id="btn-bn-import-local" type="button" style="font-size: 12px;">⬆ Importer anciennes fiches</button>
                             <button class="btn btn-glass" id="btn-bn-nouveau" style="font-size: 12px;">📄 Vider</button>
@@ -434,7 +437,8 @@
                     </div>
 
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; font-size: 11px; color: var(--text-muted);">
-                        <span>🔎 Recherche dans l’annuaire importé sur cet appareil — <strong id="clients-status" style="color: var(--text-secondary);">chargement…</strong></span>
+                        <span>🔎 Recherche dans l’annuaire partagé — <strong id="clients-status" style="color: var(--text-secondary);">chargement…</strong></span>
+                        <button type="button" class="btn btn-glass hidden" id="btn-share-local-clients" style="font-size: 11px; padding: 6px 10px;">⬆ Partager l’annuaire local</button>
                         <button type="button" class="btn btn-glass" id="btn-import-clients" style="font-size: 11px; padding: 6px 10px;">📥 Importer / mettre à jour (.csv)</button>
                         <input type="file" id="file-import-clients" accept=".csv,.txt" class="hidden">
                     </div>
