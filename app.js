@@ -2557,9 +2557,103 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
         const favoritesForm = $id('favorites-form');
         const favoritesAddButton = $id('favorites-add-button');
         const favoritesStatus = $id('favorites-status');
+        const favoritesIconStatus = $id('favorites-icon-status');
+        const FAVORITES_ICON_DATABASE_NAME = 'sofibrie-favorite-icons';
+        const FAVORITES_ICON_STORE_NAME = 'icons';
+        const FAVORITE_ICON_MAX_SIZE = 2 * 1024 * 1024;
+        const favoriteIconObjectUrls = new Map();
         let favoris = [];
         let favorisDisponibles = true;
         let erreurChargementFavoris = '';
+
+        function ouvrirBaseIconesFavoris() {
+            if (!window.indexedDB) throw new Error('Le stockage local des icônes n’est pas disponible dans ce navigateur.');
+            return new Promise((resolve, reject) => {
+                const request = window.indexedDB.open(FAVORITES_ICON_DATABASE_NAME, 1);
+                request.onupgradeneeded = () => {
+                    if (!request.result.objectStoreNames.contains(FAVORITES_ICON_STORE_NAME)) {
+                        request.result.createObjectStore(FAVORITES_ICON_STORE_NAME);
+                    }
+                };
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error || new Error('Impossible d’ouvrir le stockage des icônes.'));
+            });
+        }
+
+        async function lireIconeFavori(url) {
+            const database = await ouvrirBaseIconesFavoris();
+            try {
+                return await new Promise((resolve, reject) => {
+                    const transaction = database.transaction(FAVORITES_ICON_STORE_NAME, 'readonly');
+                    const request = transaction.objectStore(FAVORITES_ICON_STORE_NAME).get(url);
+                    let icone = null;
+                    request.onsuccess = () => { icone = request.result || null; };
+                    request.onerror = () => reject(request.error || new Error('Impossible de lire l’icône enregistrée.'));
+                    transaction.oncomplete = () => resolve(icone);
+                    transaction.onerror = () => reject(transaction.error || new Error('Impossible de lire l’icône enregistrée.'));
+                    transaction.onabort = () => reject(transaction.error || new Error('La lecture de l’icône a été annulée.'));
+                });
+            } finally {
+                database.close();
+            }
+        }
+
+        async function enregistrerIconeFavori(url, fichier) {
+            const database = await ouvrirBaseIconesFavoris();
+            try {
+                await new Promise((resolve, reject) => {
+                    const transaction = database.transaction(FAVORITES_ICON_STORE_NAME, 'readwrite');
+                    transaction.objectStore(FAVORITES_ICON_STORE_NAME).put(fichier, url);
+                    transaction.oncomplete = resolve;
+                    transaction.onerror = () => reject(transaction.error || new Error('Impossible d’enregistrer l’icône.'));
+                    transaction.onabort = () => reject(transaction.error || new Error('L’enregistrement de l’icône a été annulé.'));
+                });
+            } finally {
+                database.close();
+            }
+        }
+
+        async function supprimerIconeFavori(url) {
+            const database = await ouvrirBaseIconesFavoris();
+            try {
+                await new Promise((resolve, reject) => {
+                    const transaction = database.transaction(FAVORITES_ICON_STORE_NAME, 'readwrite');
+                    transaction.objectStore(FAVORITES_ICON_STORE_NAME).delete(url);
+                    transaction.oncomplete = resolve;
+                    transaction.onerror = () => reject(transaction.error || new Error('Impossible de supprimer l’icône.'));
+                    transaction.onabort = () => reject(transaction.error || new Error('La suppression de l’icône a été annulée.'));
+                });
+            } finally {
+                database.close();
+            }
+            const objectUrl = favoriteIconObjectUrls.get(url);
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            favoriteIconObjectUrls.delete(url);
+        }
+
+        function verifierImageIcone(fichier) {
+            return new Promise((resolve, reject) => {
+                const source = URL.createObjectURL(fichier);
+                const image = new Image();
+                image.onload = () => {
+                    URL.revokeObjectURL(source);
+                    resolve();
+                };
+                image.onerror = () => {
+                    URL.revokeObjectURL(source);
+                    reject(new Error('Le fichier choisi ne contient pas une image valide.'));
+                };
+                image.src = source;
+            });
+        }
+
+        function creerUrlIconeFavori(url, fichier) {
+            const ancienneUrl = favoriteIconObjectUrls.get(url);
+            if (ancienneUrl) URL.revokeObjectURL(ancienneUrl);
+            const nouvelleUrl = URL.createObjectURL(fichier);
+            favoriteIconObjectUrls.set(url, nouvelleUrl);
+            return nouvelleUrl;
+        }
 
         function urlFavoriValide(valeur) {
             const saisie = valeur.trim();
@@ -2622,42 +2716,104 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
                 const adresseFavori = new URL(favori.url);
                 const faviconDirect = new URL('/favicon.ico', adresseFavori);
                 faviconDirect.protocol = 'https:';
-                const faviconGoogle = new URL('https://www.google.com/s2/favicons');
-                faviconGoogle.searchParams.set('domain_url', `https://${adresseFavori.hostname}/`);
-                faviconGoogle.searchParams.set('sz', '64');
-                let tentativeGoogle = false;
+                const faviconIconHorse = new URL(`https://icon.horse/icon/${encodeURIComponent(adresseFavori.hostname)}/64`);
+                faviconIconHorse.searchParams.set('fallback', '404');
+                let iconePersonnelleActive = false;
+                let tentativeIconHorse = false;
                 icone.addEventListener('error', () => {
-                    if (!tentativeGoogle) {
-                        tentativeGoogle = true;
-                        icone.src = faviconGoogle.href;
+                    if (iconePersonnelleActive) {
+                        iconePersonnelleActive = false;
+                        favoritesIconStatus.textContent = 'Une icône personnalisée enregistrée ne peut pas être affichée.';
+                        icone.src = faviconDirect.href;
+                        return;
+                    }
+                    if (!tentativeIconHorse) {
+                        tentativeIconHorse = true;
+                        icone.src = faviconIconHorse.href;
                         return;
                     }
                     const remplacement = document.createElement('span');
                     remplacement.className = 'favorite-fallback-icon';
                     remplacement.setAttribute('aria-hidden', 'true');
+                    remplacement.title = 'Aucune icône publique trouvée pour ce site.';
                     remplacement.textContent = '✦';
                     icone.replaceWith(remplacement);
                 });
-                icone.src = faviconDirect.href;
+                lireIconeFavori(favori.url).then(iconeEnregistree => {
+                    if (!icone.isConnected) return;
+                    if (iconeEnregistree) {
+                        iconePersonnelleActive = true;
+                        icone.src = creerUrlIconeFavori(favori.url, iconeEnregistree);
+                        return;
+                    }
+                    icone.src = faviconDirect.href;
+                }).catch(error => {
+                    console.error(`Impossible de charger l’icône personnalisée de « ${favori.title} ».`, error);
+                    favoritesIconStatus.textContent = 'Impossible de lire les icônes enregistrées dans ce navigateur.';
+                    if (icone.isConnected) icone.src = faviconDirect.href;
+                });
                 const titre = document.createElement('span');
                 titre.className = 'favorite-link-title';
                 titre.textContent = favori.title;
                 lien.append(icone, titre);
+
+                const fichierIcone = document.createElement('input');
+                fichierIcone.className = 'favorite-icon-file-input';
+                fichierIcone.type = 'file';
+                fichierIcone.accept = 'image/png,image/jpeg,image/webp,image/gif';
+                fichierIcone.setAttribute('aria-label', `Choisir une icône pour ${favori.title}`);
+                fichierIcone.tabIndex = -1;
+                fichierIcone.addEventListener('change', async () => {
+                    const fichier = fichierIcone.files && fichierIcone.files[0];
+                    fichierIcone.value = '';
+                    if (!fichier) return;
+                    if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(fichier.type)) {
+                        favoritesIconStatus.textContent = 'Choisis une image PNG, JPG, WebP ou GIF.';
+                        return;
+                    }
+                    if (fichier.size > FAVORITE_ICON_MAX_SIZE) {
+                        favoritesIconStatus.textContent = 'L’image doit faire 2 Mo maximum.';
+                        return;
+                    }
+                    try {
+                        await verifierImageIcone(fichier);
+                        await enregistrerIconeFavori(favori.url, fichier);
+                        iconePersonnelleActive = true;
+                        icone.src = creerUrlIconeFavori(favori.url, fichier);
+                        favoritesIconStatus.textContent = `Icône de « ${favori.title} » enregistrée dans ce navigateur.`;
+                    } catch (error) {
+                        console.error(`Impossible d’enregistrer l’icône de « ${favori.title} ».`, error);
+                        favoritesIconStatus.textContent = error.message || 'Impossible d’enregistrer cette icône.';
+                    }
+                });
+                const choisirIcone = document.createElement('button');
+                choisirIcone.className = 'favorite-icon-select';
+                choisirIcone.type = 'button';
+                choisirIcone.textContent = '✎';
+                choisirIcone.title = 'Choisir une icône depuis cet appareil';
+                choisirIcone.setAttribute('aria-label', `Choisir une icône pour ${favori.title}`);
+                choisirIcone.addEventListener('click', () => fichierIcone.click());
 
                 const supprimer = document.createElement('button');
                 supprimer.className = 'favorite-delete';
                 supprimer.type = 'button';
                 supprimer.textContent = '×';
                 supprimer.setAttribute('aria-label', `Supprimer le favori ${favori.title}`);
-                supprimer.addEventListener('click', () => {
+                supprimer.addEventListener('click', async () => {
                     const nouvelleListe = favoris.filter((_, i) => i !== index);
                     if (sauvegarderFavoris(nouvelleListe)) {
                         favoris = nouvelleListe;
                         favoritesStatus.textContent = '';
+                        try {
+                            await supprimerIconeFavori(favori.url);
+                        } catch (error) {
+                            console.error(`Impossible de supprimer l’icône de « ${favori.title} ».`, error);
+                            favoritesIconStatus.textContent = 'Le favori a été supprimé, mais son icône n’a pas pu être effacée.';
+                        }
                         afficherFavoris();
                     }
                 });
-                item.append(lien, supprimer);
+                item.append(lien, fichierIcone, choisirIcone, supprimer);
                 favoritesList.append(item);
             });
         }

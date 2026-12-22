@@ -139,8 +139,13 @@
         .favorite-link-icon { width: 30px; height: 30px; object-fit: contain; border-radius: 6px; }
         .favorite-fallback-icon { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; background: rgba(59,130,246,0.15); color: #93c5fd; font-size: 18px; }
         .favorite-link-title { display: -webkit-box; max-width: 100%; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.15; overflow-wrap: anywhere; }
+        .favorite-icon-select { position: absolute; top: 3px; left: 3px; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 1px solid rgba(255,255,255,0.16); border-radius: 50%; background: rgba(8,10,16,0.84); color: var(--text-muted); font: 13px/1 'Inter', sans-serif; cursor: pointer; }
+        .favorite-icon-select:hover { color: #bfdbfe; border-color: rgba(59,130,246,0.7); }
+        .favorite-icon-file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); clip-path: inset(50%); white-space: nowrap; }
         .favorite-delete { position: absolute; top: 3px; right: 3px; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 1px solid rgba(255,255,255,0.16); border-radius: 50%; background: rgba(8,10,16,0.84); color: var(--text-muted); font: 14px/1 'Inter', sans-serif; cursor: pointer; }
         .favorite-delete:hover { color: #fb7185; border-color: rgba(251,113,133,0.5); }
+        .favorite-icon-status { margin: 0; color: var(--text-muted); font-size: 11px; }
+        .favorite-icon-status:empty { display: none; }
         .favorites-add-button { flex: none; padding: 8px 12px; border: 1px solid rgba(59,130,246,0.38); border-radius: 10px; background: rgba(59,130,246,0.12); color: #bfdbfe; font: 700 12px 'Inter', sans-serif; cursor: pointer; }
         .favorites-add-button:hover { border-color: rgba(59,130,246,0.7); background: rgba(59,130,246,0.2); }
         .favorites-form { display: grid; grid-template-columns: minmax(0,0.8fr) minmax(0,1.2fr) auto; align-items: end; gap: 10px; padding: 12px; border: 1px solid var(--border-subtle); border-radius: 14px; background: rgba(12,16,26,0.92); }
