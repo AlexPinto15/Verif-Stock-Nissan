@@ -605,6 +605,31 @@
             .bn-ref-row:hover { border-color: var(--border-highlight); }
             footer { background: rgba(8, 10, 16, 0.8); backdrop-filter: blur(10px); }
 
+            @media (min-width: 761px) and (max-height: 800px) {
+                header { padding: 7px 24px; }
+                .nissan-logo-wrapper { width: 36px; height: 36px; }
+                .title-container h1 { font-size: 15px; }
+                .title-container p { font-size: 10px; }
+                main { margin: 4px auto; }
+                .local-mode-banner { margin-bottom: 6px; padding: 4px 10px; font-size: 10px; line-height: 1.2; }
+                .app-screen { gap: 10px; }
+                .hub-hero { margin: 4px 0 6px; }
+                .hub-hero::before { padding: 3px 10px; margin-bottom: 5px; font-size: 8px; line-height: 1.2; }
+                .hub-hero h2 { margin-bottom: 4px; font-size: 27px; line-height: 1.12; }
+                .hub-hero p { font-size: 11px; line-height: 1.25; }
+                .launcher-grid { gap: 10px; margin-top: 0; }
+                .app-tile { gap: 8px; padding: 11px 16px; border-radius: 16px; }
+                .tile-icon { width: 36px; height: 36px; font-size: 18px; border-radius: 11px; }
+                .tile-icon svg { width: 20px; height: 20px; }
+                .app-tile .tile-body { margin-top: 6px !important; }
+                .tile-body h3 { margin-bottom: 4px; font-size: 16px; line-height: 1.2; }
+                .tile-body p { font-size: 11px; line-height: 1.3; }
+                .app-tile .tile-features { gap: 5px; margin-bottom: 6px !important; }
+                .tile-feature-tag { padding: 2px 7px; font-size: 9px; }
+                .tile-footer { padding-top: 6px; font-size: 11px; }
+                .tile-arrow { width: 22px; height: 22px; }
+            }
+
             @media (max-width: 760px) {
                 .launcher-grid { grid-template-columns: 1fr; }
                 header { padding: 12px 16px; }
