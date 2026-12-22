@@ -1438,7 +1438,7 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
 
         document.getElementById('btn-demo').addEventListener('click', (e) => {
             e.stopPropagation();
-            document.getElementById('gass-status-text').textContent = "Exemple EPC chargé";
+            document.getElementById('drop-title-text').textContent = "Exemple EPC chargé";
             lireContenuTexte(EXEMPLE_EPC);
         });
 
@@ -1478,7 +1478,7 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
         }
 
         function chargerFichier(file) {
-            document.getElementById('gass-status-text').textContent = file.name;
+            document.getElementById('drop-title-text').textContent = 'Fichier : ' + file.name;
             lireFichierEpc(file, demarrerVerification);
         }
 
