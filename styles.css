@@ -613,12 +613,13 @@
                 main { margin: 4px auto; }
                 .local-mode-banner { margin-bottom: 6px; padding: 4px 10px; font-size: 10px; line-height: 1.2; }
                 .app-screen { gap: 10px; }
+                #screen-hub { flex: 1; min-height: 0; }
                 .hub-hero { margin: 4px 0 6px; }
                 .hub-hero::before { padding: 3px 10px; margin-bottom: 5px; font-size: 8px; line-height: 1.2; }
                 .hub-hero h2 { margin-bottom: 4px; font-size: 27px; line-height: 1.12; }
                 .hub-hero p { font-size: 11px; line-height: 1.25; }
-                .launcher-grid { gap: 10px; margin-top: 0; }
-                .app-tile { gap: 8px; padding: 11px 16px; border-radius: 16px; }
+                .launcher-grid { flex: 1; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 0; }
+                .app-tile { min-height: 0; gap: 8px; padding: 11px 16px; border-radius: 16px; }
                 .tile-icon { width: 36px; height: 36px; font-size: 18px; border-radius: 11px; }
                 .tile-icon svg { width: 20px; height: 20px; }
                 .app-tile .tile-body { margin-top: 6px !important; }
