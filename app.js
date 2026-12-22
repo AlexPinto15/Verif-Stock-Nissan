@@ -2370,6 +2370,147 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
         document.addEventListener('click', (e) => { if (!qsEl.contains(e.target)) fermerMenuRapide(); });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerMenuRapide(); });
 
+        const FAVORITES_STORAGE_KEY = 'atelier_sofibrie_favorites';
+        const favoritesList = $id('favorites-list');
+        const favoritesForm = $id('favorites-form');
+        const favoritesAddButton = $id('favorites-add-button');
+        const favoritesStatus = $id('favorites-status');
+        let favoris = [];
+        let favorisDisponibles = true;
+        let erreurChargementFavoris = '';
+
+        function urlFavoriValide(valeur) {
+            const saisie = valeur.trim();
+            const adresse = /^[a-z][a-z\d+.-]*:/i.test(saisie) ? saisie : 'https://' + saisie;
+            const url = new URL(adresse);
+            if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+                throw new Error('Utilisez une adresse commençant par http:// ou https://.');
+            }
+            return url.href;
+        }
+
+        function lireFavoris() {
+            const contenu = localStorage.getItem(FAVORITES_STORAGE_KEY);
+            if (!contenu) return [];
+            const donnees = JSON.parse(contenu);
+            if (!Array.isArray(donnees)) throw new Error('La liste de favoris enregistrée est invalide.');
+            return donnees.map((favori, index) => {
+                if (!favori || typeof favori.title !== 'string' || !favori.title.trim() || typeof favori.url !== 'string') {
+                    throw new Error(`Le favori ${index + 1} est invalide.`);
+                }
+                return { title: favori.title.trim(), url: urlFavoriValide(favori.url) };
+            });
+        }
+
+        function sauvegarderFavoris(nouvelleListe) {
+            try {
+                localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(nouvelleListe));
+                return true;
+            } catch (error) {
+                console.error('Impossible d’enregistrer les favoris dans ce navigateur.', error);
+                favoritesStatus.textContent = 'Impossible d’enregistrer les favoris dans ce navigateur.';
+                return false;
+            }
+        }
+
+        function afficherFavoris() {
+            favoritesList.replaceChildren();
+            if (!favoris.length) {
+                const vide = document.createElement('span');
+                vide.className = 'favorite-empty';
+                vide.textContent = erreurChargementFavoris || 'Vos raccourcis personnels apparaîtront ici.';
+                favoritesList.append(vide);
+                return;
+            }
+
+            favoris.forEach((favori, index) => {
+                const item = document.createElement('div');
+                item.className = 'favorite-item';
+                const lien = document.createElement('a');
+                lien.className = 'favorite-link';
+                lien.href = favori.url;
+                lien.target = '_blank';
+                lien.rel = 'noopener noreferrer';
+                lien.title = favori.url;
+                const icone = document.createElement('span');
+                icone.className = 'favorite-link-icon';
+                icone.setAttribute('aria-hidden', 'true');
+                icone.textContent = '↗';
+                const titre = document.createElement('span');
+                titre.className = 'favorite-link-title';
+                titre.textContent = favori.title;
+                lien.append(icone, titre);
+
+                const supprimer = document.createElement('button');
+                supprimer.className = 'favorite-delete';
+                supprimer.type = 'button';
+                supprimer.textContent = '×';
+                supprimer.setAttribute('aria-label', `Supprimer le favori ${favori.title}`);
+                supprimer.addEventListener('click', () => {
+                    const nouvelleListe = favoris.filter((_, i) => i !== index);
+                    if (sauvegarderFavoris(nouvelleListe)) {
+                        favoris = nouvelleListe;
+                        favoritesStatus.textContent = '';
+                        afficherFavoris();
+                    }
+                });
+                item.append(lien, supprimer);
+                favoritesList.append(item);
+            });
+        }
+
+        try {
+            favoris = lireFavoris();
+        } catch (error) {
+            favorisDisponibles = false;
+            erreurChargementFavoris = 'Favoris indisponibles : les données enregistrées sont illisibles.';
+            console.error('Impossible de charger les favoris.', error);
+            favoritesAddButton.disabled = true;
+        }
+        afficherFavoris();
+
+        favoritesAddButton.addEventListener('click', () => {
+            const ouvrir = favoritesForm.classList.contains('hidden');
+            favoritesForm.classList.toggle('hidden', !ouvrir);
+            favoritesAddButton.setAttribute('aria-expanded', String(ouvrir));
+            favoritesStatus.textContent = '';
+            if (ouvrir) $id('favorite-title').focus();
+        });
+        $id('favorites-cancel-button').addEventListener('click', () => {
+            favoritesForm.reset();
+            favoritesForm.classList.add('hidden');
+            favoritesAddButton.setAttribute('aria-expanded', 'false');
+            favoritesStatus.textContent = '';
+        });
+        favoritesForm.addEventListener('submit', event => {
+            event.preventDefault();
+            if (!favorisDisponibles) return;
+            const title = $id('favorite-title').value.trim();
+            if (!title) {
+                favoritesStatus.textContent = 'Saisissez un nom pour ce favori.';
+                return;
+            }
+            let url;
+            try {
+                url = urlFavoriValide($id('favorite-url').value);
+            } catch (error) {
+                favoritesStatus.textContent = error.message || 'Adresse de site invalide.';
+                return;
+            }
+            if (favoris.some(favori => favori.url === url)) {
+                favoritesStatus.textContent = 'Cette adresse est déjà dans vos favoris.';
+                return;
+            }
+            const nouvelleListe = [...favoris, { title, url }];
+            if (!sauvegarderFavoris(nouvelleListe)) return;
+            favoris = nouvelleListe;
+            afficherFavoris();
+            favoritesForm.reset();
+            favoritesForm.classList.add('hidden');
+            favoritesAddButton.setAttribute('aria-expanded', 'false');
+            favoritesStatus.textContent = '';
+        });
+
         ouvrirEcran('hub');
         chargerHistoriqueNotes();
 

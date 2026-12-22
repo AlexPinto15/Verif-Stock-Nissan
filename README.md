@@ -6,7 +6,7 @@ Les convertisseurs Nissan et MG permettent d’envoyer les fichiers vers l’emp
 
 ## Mode local sans connexion
 
-Le portail ne demande plus de connexion. Les notes, l’annuaire client et le catalogue DCSnet sont enregistrés dans le stockage local du navigateur utilisé ; ils ne sont ni partagés avec les collègues ni synchronisés entre appareils. Les anciennes notes locales sont reprises automatiquement. Les données déjà présentes dans Supabase ne sont pas supprimées, mais elles ne sont plus affichées dans ce mode.
+Le portail ne demande plus de connexion. Les notes, l’annuaire client, le catalogue DCSnet et les favoris du menu d’accueil sont enregistrés dans le stockage local du navigateur utilisé ; ils ne sont ni partagés avec les collègues ni synchronisés entre appareils. Les favoris ouvrent leur adresse dans un nouvel onglet. Les anciennes notes locales sont reprises automatiquement. Les données déjà présentes dans Supabase ne sont pas supprimées, mais elles ne sont plus affichées dans ce mode.
 
 ## Recherche manuelle d'une désignation
 

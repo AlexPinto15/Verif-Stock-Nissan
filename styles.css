@@ -128,6 +128,27 @@
         .tile-feature-tag { font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--text-main); border: 1px solid var(--border-subtle); }
         .tile-footer { display: flex; align-items: center; justify-content: space-between; padding-top: 16px; border-top: 1px solid var(--border-subtle); font-size: 13px; font-weight: 700; color: #ffffff; }
 
+        .favorites-area { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+        .favorites-toolbar { display: flex; align-items: center; gap: 12px; min-height: 38px; min-width: 0; }
+        .favorites-title { flex: none; color: #fff; font-size: 13px; font-weight: 800; }
+        .favorites-list { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; overflow-x: auto; padding: 3px 1px; }
+        .favorite-empty { color: var(--text-muted); font-size: 11px; white-space: nowrap; }
+        .favorite-item { display: flex; align-items: center; flex: none; max-width: 260px; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: 10px; background: rgba(255,255,255,0.04); }
+        .favorite-link { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 8px 10px; color: var(--text-main); font-size: 12px; font-weight: 700; text-decoration: none; }
+        .favorite-link:hover { color: #fff; background: rgba(255,255,255,0.06); }
+        .favorite-link-icon { color: #60a5fa; font-size: 14px; }
+        .favorite-link-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .favorite-delete { align-self: stretch; padding: 0 8px; border: 0; border-left: 1px solid var(--border-subtle); background: transparent; color: var(--text-muted); font: inherit; cursor: pointer; }
+        .favorite-delete:hover { color: #fb7185; background: rgba(251,113,133,0.1); }
+        .favorites-add-button { flex: none; padding: 8px 12px; border: 1px solid rgba(59,130,246,0.38); border-radius: 10px; background: rgba(59,130,246,0.12); color: #bfdbfe; font: 700 12px 'Inter', sans-serif; cursor: pointer; }
+        .favorites-add-button:hover { border-color: rgba(59,130,246,0.7); background: rgba(59,130,246,0.2); }
+        .favorites-form { display: grid; grid-template-columns: minmax(0,0.8fr) minmax(0,1.2fr) auto; align-items: end; gap: 10px; padding: 12px; border: 1px solid var(--border-subtle); border-radius: 14px; background: rgba(12,16,26,0.92); }
+        .favorites-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+        .favorites-field span { color: var(--text-muted); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+        .favorites-form-actions { display: flex; gap: 8px; }
+        .favorites-status { grid-column: 1 / -1; min-height: 0; color: #fca5a5; font-size: 12px; }
+        .favorites-status:empty { display: none; }
+
         .drop-zone {
             background: var(--bg-surface); backdrop-filter: blur(12px); border: 2px dashed rgba(255, 255, 255, 0.12);
             border-radius: 20px; padding: 38px 30px; text-align: center; transition: all 0.3s; position: relative;
@@ -630,6 +651,11 @@
                 .tile-feature-tag { padding: 4px 10px; font-size: 11px; }
                 .tile-footer { padding-top: 10px; font-size: 13px; }
                 .tile-arrow { width: 30px; height: 30px; }
+                .favorites-toolbar { min-height: 34px; gap: 10px; }
+                .favorites-title { font-size: 12px; }
+                .favorite-link { padding: 6px 9px; font-size: 11px; }
+                .favorites-add-button { padding: 6px 10px; font-size: 11px; }
+                .favorites-area { gap: 5px; }
             }
 
             @media (max-height: 800px) {
@@ -648,10 +674,18 @@
                 .tile-feature-tag { padding: 2px 7px; font-size: 9px; }
                 .tile-footer { padding-top: 6px; font-size: 11px; }
                 .tile-arrow { width: 22px; height: 22px; }
+                .favorites-toolbar { min-height: 30px; gap: 8px; }
+                .favorite-link { padding: 5px 8px; font-size: 10px; }
+                .favorites-add-button { padding: 5px 8px; font-size: 10px; }
             }
 
             @media (max-width: 760px) {
                 .launcher-grid { grid-template-columns: 1fr; }
+                .favorites-toolbar { flex-wrap: wrap; }
+                .favorites-list { order: 3; flex-basis: 100%; }
+                .favorites-form { grid-template-columns: 1fr; }
+                .favorites-form-actions { justify-content: flex-end; }
+                .favorites-status { grid-column: auto; }
                 header { padding: 12px 16px; }
                 main { padding: 0 14px; margin: 20px auto; }
                 .bn-tab-button { min-height: 40px; padding: 7px 8px; font-size: 12px; }
