@@ -2619,14 +2619,26 @@ const SYNCHRONIZATION_INTERVAL_MS = 30_000;
                 icone.alt = '';
                 icone.loading = 'lazy';
                 icone.referrerPolicy = 'no-referrer';
-                icone.src = new URL('/favicon.ico', favori.url).href;
+                const adresseFavori = new URL(favori.url);
+                const faviconDirect = new URL('/favicon.ico', adresseFavori);
+                faviconDirect.protocol = 'https:';
+                const faviconGoogle = new URL('https://www.google.com/s2/favicons');
+                faviconGoogle.searchParams.set('domain_url', `https://${adresseFavori.hostname}/`);
+                faviconGoogle.searchParams.set('sz', '64');
+                let tentativeGoogle = false;
                 icone.addEventListener('error', () => {
+                    if (!tentativeGoogle) {
+                        tentativeGoogle = true;
+                        icone.src = faviconGoogle.href;
+                        return;
+                    }
                     const remplacement = document.createElement('span');
                     remplacement.className = 'favorite-fallback-icon';
                     remplacement.setAttribute('aria-hidden', 'true');
                     remplacement.textContent = '✦';
                     icone.replaceWith(remplacement);
-                }, { once: true });
+                });
+                icone.src = faviconDirect.href;
                 const titre = document.createElement('span');
                 titre.className = 'favorite-link-title';
                 titre.textContent = favori.title;
