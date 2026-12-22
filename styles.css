@@ -605,7 +605,7 @@
             .bn-ref-row:hover { border-color: var(--border-highlight); }
             footer { background: rgba(8, 10, 16, 0.8); backdrop-filter: blur(10px); }
 
-            @media (min-width: 761px) and (max-height: 800px) {
+            @media (min-width: 761px) {
                 header { padding: 7px 24px; }
                 .nissan-logo-wrapper { width: 36px; height: 36px; }
                 .title-container h1 { font-size: 15px; }
